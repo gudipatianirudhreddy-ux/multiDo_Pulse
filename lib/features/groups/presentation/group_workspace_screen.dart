@@ -658,7 +658,7 @@ class _GroupWorkspaceScreenState extends ConsumerState<GroupWorkspaceScreen>
                     context,
                     groupId: group.id,
                     members: memberList,
-                    canAssign: policy.canAssignTask,
+                    canAssign: policy.canAssignNewTask,
                   );
                 },
               ),
@@ -739,7 +739,7 @@ class _GroupWorkspaceScreenState extends ConsumerState<GroupWorkspaceScreen>
                                 context,
                                 groupId: group.id,
                                 members: memberList,
-                                canAssign: policy.canAssignTask,
+                                canAssign: policy.canAssignNewTask,
                               );
                             },
                           ),
