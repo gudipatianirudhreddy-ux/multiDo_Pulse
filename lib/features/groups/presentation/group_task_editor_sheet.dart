@@ -117,10 +117,25 @@ class _GroupTaskEditorSheetState extends ConsumerState<GroupTaskEditorSheet> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_assignedTo == null && widget.members.isNotEmpty) {
-      _assignedTo = widget.members.first.userId;
+
+    // The members provider may have loaded after initState. Resolve the
+    // assignee from the same list used by the dropdown instead of falling
+    // back to an unrelated hard-coded user ID.
+    final availableMembers = widget.members.isNotEmpty
+        ? widget.members
+        : ref.read(groupMembersControllerProvider(widget.groupId)).valueOrNull ??
+            const <GroupMemberResponse>[];
+    final assignedTo = _assignedTo ??
+        (availableMembers.isNotEmpty ? availableMembers.first.userId : null);
+
+    if (!_isEditing && assignedTo == null) {
+      setState(() {
+        _error = 'No group members are available for task assignment. Please try again.';
+      });
+      return;
     }
 
+    _assignedTo = assignedTo;
     setState(() {
       _saving = true;
       _error = null;
@@ -153,7 +168,7 @@ class _GroupTaskEditorSheetState extends ConsumerState<GroupTaskEditorSheet> {
                     _desc.text.trim().isEmpty ? null : _desc.text.trim(),
                 priority: _priority,
                 dueDate: _due,
-                assignedTo: _assignedTo ?? (widget.members.isNotEmpty ? widget.members.first.userId : 1),
+                assignedTo: assignedTo!,
               ),
             );
         if (mounted) Navigator.of(context).pop(created);
