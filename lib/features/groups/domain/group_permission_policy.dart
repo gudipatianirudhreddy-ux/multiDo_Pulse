@@ -48,8 +48,12 @@ class GroupPermissionPolicy {
   bool get canEditGroup => isOwner;
 
   /// Whether user can create tasks in this group.
-  /// Backend: `group.owners_id == current_user["id"]` (403 if not owner)
-  bool get canCreateTask => isOwner;
+  /// Backend allows the group owner and admins to create group tasks.
+  bool get canCreateTask => isOwner || isAdmin;
+
+  /// Whether user can assign a task while creating it.
+  /// Backend task creation allows both owners and admins to choose a member.
+  bool get canAssignNewTask => isOwner || isAdmin;
 
   /// Whether user can delete a task.
   /// Backend: `group.owners_id == current_user["id"]`
