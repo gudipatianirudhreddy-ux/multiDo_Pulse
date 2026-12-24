@@ -214,18 +214,38 @@ class GroupTasksController
   }
 
   Future<void> toggle(GroupTaskResponse t) async {
-    final next = t.copyWith(isCompleted: !t.isCompleted);
-    _patch(next);
-    try {
-      final log = ref.read(activityLogProvider.notifier);
-      next.isCompleted ? log.logDone('g:$arg:${t.id}') : log.undo('g:$arg:${t.id}');
-    } catch (_) {}
     if (t.id < 0) return;
+
+    final userId = ref.read(myUserIdProvider);
+    final assignment = t.assignmentFor(userId);
+    if (assignment == null) {
+      throw StateError('You are not assigned to this task.');
+    }
+
+    final completed = !assignment.completed;
+    final optimisticAssignees = [
+      for (final assignee in t.assignees)
+        if (assignee.userId == userId)
+          assignee.copyWith(completed: completed)
+        else
+          assignee,
+    ];
+    _patch(t.copyWith(assignees: optimisticAssignees));
+
     try {
-      final saved = await _repo.updateTask(arg, t.id, GroupTaskUpdate(isCompleted: next.isCompleted));
-      if (saved != null) _patch(saved.copyWith(subtasks: t.subtasks));
+      final saved = await _repo.updateMyAssignment(arg, t.id, completed);
+      if (saved != null) {
+        _patch(saved.copyWith(subtasks: t.subtasks));
+      } else {
+        await reload();
+      }
+      final log = ref.read(activityLogProvider.notifier);
+      completed ? log.logDone('g:$arg:${t.id}') : log.undo('g:$arg:${t.id}');
       _refreshMine();
-    } catch (_) {}
+    } catch (_) {
+      _patch(t);
+      rethrow;
+    }
   }
 
   Future<void> edit(GroupTaskResponse t, GroupTaskUpdate b) async {
