@@ -263,6 +263,7 @@ class GroupTasksController
       createdAt: t.createdAt,
       updatedAt: DateTime.now(),
       subtasks: t.subtasks,
+      assignees: t.assignees,
     );
     _patch(applied);
     try {
