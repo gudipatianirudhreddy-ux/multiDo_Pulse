@@ -19,6 +19,8 @@ class GroupTaskRow extends StatefulWidget {
     required this.index,
     required this.rich,
     this.assignee,
+    this.isMyAssignmentCompleted,
+    this.canToggle = true,
     required this.onToggle,
     required this.onOpen,
     required this.onEdit,
@@ -28,6 +30,8 @@ class GroupTaskRow extends StatefulWidget {
   final int index;
   final bool rich;
   final GroupMemberResponse? assignee;
+  final bool? isMyAssignmentCompleted;
+  final bool canToggle;
   final VoidCallback onToggle, onOpen, onEdit;
   final Future<bool> Function() onDelete;
 
@@ -64,7 +68,7 @@ class _GroupTaskRowState extends State<GroupTaskRow> {
     final p = context.palette;
     final t = Theme.of(context).textTheme;
     final task = widget.task;
-    final done = task.isCompleted;
+    final done = widget.isMyAssignmentCompleted ?? task.isCompleted;
     final radius = BorderRadius.circular(p.isTerminal ? 4 : 14);
     final due = task.dueDate;
     final overdue = !done &&
@@ -85,8 +89,14 @@ class _GroupTaskRowState extends State<GroupTaskRow> {
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: AnimatedCheck(
-                      value: done, onChanged: widget.onToggle, size: 20, rich: widget.rich),
+                  child: IgnorePointer(
+                    ignoring: !widget.canToggle,
+                    child: Opacity(
+                      opacity: widget.canToggle ? 1 : 0.55,
+                      child: AnimatedCheck(
+                          value: done, onChanged: widget.onToggle, size: 20, rich: widget.rich),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

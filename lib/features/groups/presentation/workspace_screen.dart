@@ -194,6 +194,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     final allAsync = ref.watch(groupTasksProvider(_id));
     final mineAsync = ref.watch(myGroupTasksProvider(_id));
     final members = ref.watch(groupMembersProvider(_id)).valueOrNull ?? const <GroupMemberResponse>[];
+    final myUserId = ref.watch(myUserIdProvider);
     final role = ref.watch(myRoleProvider(_id));
     final rich = ref.watch(richMotionProvider);
     final stats = ref.watch(groupStatsProvider(_id));
@@ -219,18 +220,20 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     List<GroupTaskResponse> visible = const [];
     var openCount = 0, doneCount = 0;
     if (source != null) {
-      openCount = source.where((x) => !x.isCompleted).length;
+      bool isDoneForMe(GroupTaskResponse task) =>
+          task.assignmentFor(myUserId)?.completed ?? task.isCompleted;
+      openCount = source.where((x) => !isDoneForMe(x)).length;
       doneCount = source.length - openCount;
       int prio(Priority x) => x.index;
       visible = source
           .where((x) => switch (_status) {
-                _Status.open => !x.isCompleted,
-                _Status.done => x.isCompleted,
+                _Status.open => !isDoneForMe(x),
+                _Status.done => isDoneForMe(x),
                 _Status.all => true,
               })
           .toList()
         ..sort((a, b) {
-          if (a.isCompleted != b.isCompleted) return a.isCompleted ? 1 : -1;
+          if (isDoneForMe(a) != isDoneForMe(b)) return isDoneForMe(a) ? 1 : -1;
           final c = prio(a.priority).compareTo(prio(b.priority));
           return c != 0 ? c : b.id.compareTo(a.id);
         });
@@ -340,6 +343,8 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                           index: i,
                           rich: rich,
                           assignee: members.firstWhereOrNull((m) => m.userId == visible[i].assignedTo),
+                          isMyAssignmentCompleted: visible[i].assignmentFor(myUserId)?.completed,
+                          canToggle: visible[i].assignmentFor(myUserId) != null,
                           onToggle: () => _toggle(visible[i]),
                           onOpen: () => GroupTaskSheet.show(context,
                               groupId: _id, taskId: visible[i].id),

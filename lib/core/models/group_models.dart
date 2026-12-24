@@ -218,6 +218,46 @@ class InGroupInvitationResponse {
 
 typedef GroupInvitationResponse = InGroupInvitationResponse;
 
+class GroupAssigneeResponse {
+  final int userId;
+  final String username;
+  final bool completed;
+  final DateTime? assignedAt;
+
+  const GroupAssigneeResponse({
+    required this.userId,
+    this.username = '',
+    this.completed = false,
+    this.assignedAt,
+  });
+
+  factory GroupAssigneeResponse.fromJson(Map<String, dynamic> j) {
+    final rawUserId = j['user_id'] ?? j['id'];
+    return GroupAssigneeResponse(
+      userId: rawUserId is int
+          ? rawUserId
+          : int.tryParse(rawUserId?.toString() ?? '') ?? 0,
+      username: (j['username'] ?? j['name'] ?? '') as String,
+      completed: j['completed'] == true,
+      assignedAt: parseDate(j['assigned_at']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'user_id': userId,
+        'username': username,
+        'completed': completed,
+        'assigned_at': dateToJson(assignedAt),
+      };
+
+  GroupAssigneeResponse copyWith({bool? completed}) => GroupAssigneeResponse(
+        userId: userId,
+        username: username,
+        completed: completed ?? this.completed,
+        assignedAt: assignedAt,
+      );
+}
+
 class GroupTaskResponse {
   final int id;
   final int groupId;
@@ -232,6 +272,7 @@ class GroupTaskResponse {
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final List<GroupSubtaskResponse> subtasks;
+  final List<GroupAssigneeResponse> assignees;
 
   const GroupTaskResponse({
     required this.id,
@@ -247,6 +288,7 @@ class GroupTaskResponse {
     this.createdAt,
     this.updatedAt,
     this.subtasks = const [],
+    this.assignees = const [],
   });
 
   factory GroupTaskResponse.fromJson(Map<String, dynamic> j) =>
@@ -267,6 +309,10 @@ class GroupTaskResponse {
             .map((e) =>
                 GroupSubtaskResponse.fromJson(Map<String, dynamic>.from(e)))
             .toList(),
+        assignees: (j['assignees'] as List? ?? const [])
+            .map((e) =>
+                GroupAssigneeResponse.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -283,10 +329,25 @@ class GroupTaskResponse {
         'created_at': dateToJson(createdAt),
         'updated_at': dateToJson(updatedAt),
         'subtasks': subtasks.map((e) => e.toJson()).toList(),
+        'assignees': assignees.map((e) => e.toJson()).toList(),
       };
 
-  GroupTaskResponse copyWith(
-          {bool? isCompleted, List<GroupSubtaskResponse>? subtasks}) =>
+  bool isCompletedBy(int? userId) => userId != null &&
+      assignees.any((a) => a.userId == userId && a.completed);
+
+  GroupAssigneeResponse? assignmentFor(int? userId) {
+    if (userId == null) return null;
+    for (final assignee in assignees) {
+      if (assignee.userId == userId) return assignee;
+    }
+    return null;
+  }
+
+  GroupTaskResponse copyWith({
+    bool? isCompleted,
+    List<GroupSubtaskResponse>? subtasks,
+    List<GroupAssigneeResponse>? assignees,
+  }) =>
       GroupTaskResponse(
         id: id,
         groupId: groupId,
@@ -301,6 +362,7 @@ class GroupTaskResponse {
         createdAt: createdAt,
         updatedAt: updatedAt,
         subtasks: subtasks ?? this.subtasks,
+        assignees: assignees ?? this.assignees,
       );
 }
 
