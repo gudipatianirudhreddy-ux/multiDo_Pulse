@@ -243,18 +243,24 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     List<GroupTaskResponse> visible = const [];
     var openCount = 0, doneCount = 0;
     if (source != null) {
-      openCount = source.where((x) => !x.isCompleted).length;
+      // Open/Done in the workspace describe the current user's assignment,
+      // not the aggregate task status shared by all assignees.
+      bool isDoneForMe(GroupTaskResponse task) =>
+          task.assignmentFor(myId)?.completed ?? task.isCompleted;
+      openCount = source.where((x) => !isDoneForMe(x)).length;
       doneCount = source.length - openCount;
       int prio(Priority x) => x.index;
       visible = source
           .where((x) => switch (_status) {
-                _Status.open => !x.isCompleted,
-                _Status.done => x.isCompleted,
+                _Status.open => !isDoneForMe(x),
+                _Status.done => isDoneForMe(x),
                 _Status.all => true,
               })
           .toList()
         ..sort((a, b) {
-          if (a.isCompleted != b.isCompleted) return a.isCompleted ? 1 : -1;
+          if (isDoneForMe(a) != isDoneForMe(b)) {
+            return isDoneForMe(a) ? 1 : -1;
+          }
           final c = prio(a.priority).compareTo(prio(b.priority));
           return c != 0 ? c : b.id.compareTo(a.id);
         });
